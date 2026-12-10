@@ -76,7 +76,7 @@ The terminal is **Alacritty** with **MesloLGS Nerd Font Mono** on every desktop:
 
 | | Font | Alacritty | Config |
 |---|---|---|---|
-| macOS | Brewfile cask | Brewfile cask | `~/.config/alacritty/alacritty.toml` |
+| macOS | Brewfile cask | GitHub release (the Homebrew cask is disabled) | `~/.config/alacritty/alacritty.toml` |
 | Linux desktop | downloaded to `~/.local/share/fonts` | snap | `~/.config/alacritty/alacritty.toml` |
 | WSL | installed for the Windows user | winget | generated in `~/.config/dotfiles-windows/`, copied to `%APPDATA%\alacritty\` |
 
