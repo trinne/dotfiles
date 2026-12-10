@@ -2,31 +2,80 @@
 #!/usr/bin/env bash
 # Alacritty on macOS from the official GitHub release. Homebrew disabled the cask in
 # September 2026 because the app is not notarized (fails Gatekeeper checks).
-# Installs the app if it is missing or older than the latest release.
+# Installs the app if it is missing or older than the latest release: into /Applications
+# (via sudo when it is not writable), or ~/Applications when sudo is not available.
+# A failure only warns: the terminal app must not stop the rest of the setup.
 set -euo pipefail
+{{ template "as-root.sh" . }}
 
-app=/Applications/Alacritty.app
-latest=$(curl -fsSL -o /dev/null -w '%{url_effective}' https://github.com/alacritty/alacritty/releases/latest)
+version_of() { defaults read "$1/Contents/Info" CFBundleShortVersionString 2>/dev/null || true; }
+
+# Where it is installed now (if anywhere)
+app=""
+for dir in /Applications "$HOME/Applications"; do
+  [[ -d "$dir/Alacritty.app" ]] && { app="$dir/Alacritty.app"; break; }
+done
+installed=""
+[[ -n "$app" ]] && installed=$(version_of "$app")
+
+latest=$(curl -fsSL -o /dev/null -w '%{url_effective}' https://github.com/alacritty/alacritty/releases/latest) || {
+  echo "!! Alacritty: cannot reach GitHub, skipping" >&2
+  exit 0
+}
 latest=${latest##*/v}
-installed=$(defaults read "$app/Contents/Info" CFBundleShortVersionString 2>/dev/null || true)
 
-if [ "$installed" = "$latest" ]; then
-  echo "==> Alacritty $installed is up to date"
+link_cli() {
+  # Command-line launcher, like the cask provided
+  mkdir -p "$HOME/.local/bin"
+  ln -sf "$1/Contents/MacOS/alacritty" "$HOME/.local/bin/alacritty"
+}
+
+if [[ -n "$app" && "$installed" == "$latest" ]]; then
+  echo "==> Alacritty $installed is up to date ($app)"
+  link_cli "$app"
   exit 0
 fi
 
-echo "==> Alacritty ${installed:+$installed -> }$latest"
-tmp=$(mktemp -d)
-trap 'hdiutil detach -quiet "$tmp/mnt" 2>/dev/null || true; rm -rf "$tmp"' EXIT
-curl -fsSL -o "$tmp/alacritty.dmg" \
-  "https://github.com/alacritty/alacritty/releases/download/v$latest/Alacritty-v$latest.dmg"
-hdiutil attach -quiet -nobrowse -readonly -mountpoint "$tmp/mnt" "$tmp/alacritty.dmg"
-rm -rf "$app"
-ditto "$tmp/mnt/Alacritty.app" "$app"
-# Not notarized: drop the quarantine flag so Gatekeeper does not block the first launch
-xattr -dr com.apple.quarantine "$app" 2>/dev/null || true
+# Target and how to write there: directly, via sudo, or fall back to ~/Applications
+use_sudo=""
+target=/Applications
+if [[ ! -w /Applications ]] || { [[ -e /Applications/Alacritty.app ]] && [[ ! -w /Applications/Alacritty.app ]]; }; then
+  echo "==> /Applications is not writable: asking for sudo"
+  if can_root || sudo -v; then
+    use_sudo=1
+  else
+    target="$HOME/Applications"
+    echo "!! no sudo: installing into $target instead" >&2
+  fi
+fi
+# An old copy elsewhere (e.g. ~/Applications from an earlier fallback) is replaced at $target
+app="$target/Alacritty.app"
 
-# Command-line launcher, like the cask provided
-mkdir -p "$HOME/.local/bin"
-ln -sf "$app/Contents/MacOS/alacritty" "$HOME/.local/bin/alacritty"
+# Run a command, as root when /Applications needs it (no arrays: macOS has bash 3.2)
+put() { if [[ -n "$use_sudo" ]]; then as_root "$@"; else "$@"; fi; }
+
+install_app() {
+  echo "==> Alacritty ${installed:+$installed -> }$latest ($app)"
+  tmp=$(mktemp -d)
+  trap 'hdiutil detach -quiet "$tmp/mnt" 2>/dev/null || true; rm -rf "$tmp"' EXIT
+  curl -fsSL -o "$tmp/alacritty.dmg" \
+    "https://github.com/alacritty/alacritty/releases/download/v$latest/Alacritty-v$latest.dmg"
+  hdiutil attach -quiet -nobrowse -readonly -mountpoint "$tmp/mnt" "$tmp/alacritty.dmg"
+  mkdir -p "$target"
+  put rm -rf "$app"
+  put ditto "$tmp/mnt/Alacritty.app" "$app"
+  # Not notarized: drop the quarantine flag so Gatekeeper does not block the first launch
+  put xattr -dr com.apple.quarantine "$app" 2>/dev/null || true
+}
+
+# set -e does not apply inside an if/|| condition, so check the subshell's status afterwards
+set +e
+(set -e; install_app)
+status=$?
+set -e
+if [[ $status -eq 0 ]]; then
+  link_cli "$app"
+else
+  echo "!! Alacritty install failed: download it from https://github.com/alacritty/alacritty/releases" >&2
+fi
 {{ end -}}
