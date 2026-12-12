@@ -32,10 +32,11 @@ if [ -n "${DOTFILES_SOURCE:-}" ]; then
   mise exec chezmoi@latest -- chezmoi init --apply --source "$DOTFILES_SOURCE"
 else
   # chezmoi init does not clone again when the source repo already exists (a re-run),
-  # so pull it first or the apply would use the stale checkout
+  # so pull it first or the apply would use the stale checkout. source-path is the
+  # .chezmoiroot subdirectory (…/chezmoi/home), so ask git instead of looking for .git.
   src="$(mise exec chezmoi@latest -- chezmoi source-path 2>/dev/null || true)"
-  if [ -n "$src" ] && [ -d "$src/.git" ]; then
-    echo "==> Updating $src"
+  if [ -n "$src" ] && git -C "$src" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+    echo "==> Updating $(git -C "$src" rev-parse --show-toplevel)"
     git -C "$src" pull --ff-only
   fi
   mise exec chezmoi@latest -- chezmoi init --apply "$REPO"
