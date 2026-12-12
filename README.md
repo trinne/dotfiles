@@ -210,7 +210,7 @@ home/                         chezmoi source (.chezmoiroot)
   .chezmoiscripts/            packages, brew bundle, mise install, chsh, container engine, sbx,
                               desktop (Linux apps, Windows side), macOS defaults, image build
   .chezmoitemplates/          shell snippets shared by the scripts
-  dot_local/bin/              devbox, devbox-init (container entrypoint), toolset, theme
+  dot_local/bin/              devbox, devbox-init (container entrypoint), toolset, theme, wsl-open (WSL)
   dot_zshenv.tmpl, dot_zprofile.tmpl, dot_zshrc.tmpl, dot_config/...
 container/Dockerfile          devbox image
 container/devcontainer/       devcontainer.json template

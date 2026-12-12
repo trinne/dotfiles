@@ -16,6 +16,10 @@ README.md
 .local/share/fonts/MesloNerdFont
 {{ end }}
 
+{{ if not .isWSL }}
+.local/bin/wsl-open
+{{ end }}
+
 {{ if .isContainer }}
 # host-only: the devbox launcher and container-engine integration
 .local/bin/devbox

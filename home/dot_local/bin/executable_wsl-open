@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+# wsl-open URL|PATH - open a URL, file or folder on the Windows side (default browser / app).
+# Replaces wslview: wslu was discontinued upstream and is no longer in Ubuntu (26.04+).
+set -euo pipefail
+
+[[ $# -eq 1 ]] || { echo "usage: wsl-open URL|PATH" >&2; exit 2; }
+target=$1
+if [[ ! "$target" =~ ^[a-zA-Z][a-zA-Z0-9+.-]*: ]]; then
+  # Not a URL: a Linux path, converted to a Windows path (\\wsl.localhost\... for the WSL filesystem)
+  [[ -e "$target" ]] || { echo "wsl-open: $target: no such file or directory" >&2; exit 1; }
+  target=$(wslpath -w "$(realpath "$target")")
+fi
+cd /mnt/c   # Windows executables warn when started from a \\wsl$ working directory
+explorer.exe "$target" || true   # explorer.exe exits with 1 even on success

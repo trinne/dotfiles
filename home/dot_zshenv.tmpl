@@ -24,7 +24,7 @@ fi
 {{- if .isWSL }}
 
 # Open URLs (gh auth login, xdg-open, ...) in the Windows browser
-export BROWSER=wslview
+export BROWSER=wsl-open
 {{- end }}
 
 path=("$HOME/.local/bin" $path)
