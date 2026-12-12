@@ -81,7 +81,7 @@ The terminal is **Alacritty** with **MesloLGS Nerd Font Mono** on every desktop:
 | Linux desktop | downloaded to `~/.local/share/fonts` | snap | `~/.config/alacritty/alacritty.toml` |
 | WSL | installed for the Windows user | winget | generated in `~/.config/dotfiles-windows/`, copied to `%APPDATA%\alacritty\` |
 
-On WSL, Alacritty opens straight into the WSL distribution. Windows Terminal also gets a `<distro> (dotfiles)` profile with the same font and theme; set it as the default profile in Windows Terminal's settings if you use it.
+On WSL, Alacritty opens straight into the default WSL distribution (`wsl --set-default <name>`), so it works the same with several WSL instances. Windows Terminal gets a `<distro> (dotfiles)` profile for each instance that has been set up, with the same font and theme; set it as the default profile in Windows Terminal's settings if you use it.
 
 ## Developing in a container
 

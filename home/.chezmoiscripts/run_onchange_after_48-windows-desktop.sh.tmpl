@@ -1,12 +1,14 @@
 {{ if and .isDesktop .isWSL -}}
 #!/usr/bin/env bash
 # WSL desktop: the terminal runs on Windows, so set up the Windows side from here:
-# Meslo Nerd Font (per-user, no admin), Alacritty (winget) + its config, and a
-# Windows Terminal fragment with all color schemes and a profile for this distro.
+# Meslo Nerd Font (per-user, no admin), Alacritty (winget) + its config, and Windows
+# Terminal fragments: all color schemes, and a profile for this distro. Safe to run from
+# several WSL instances: installs are skipped when present, shared files are identical.
 # Inputs: theme {{ .theme }}, distro {{ env "WSL_DISTRO_NAME" }},
 #   {{ include ".chezmoidata/themes.toml" | sha256sum }}
 #   {{ include ".chezmoitemplates/alacritty.toml" | sha256sum }}
-#   {{ include "dot_config/dotfiles-windows/windows-terminal.json.tmpl" | sha256sum }}
+#   {{ include "dot_config/dotfiles-windows/windows-terminal-schemes.json.tmpl" | sha256sum }}
+#   {{ include "dot_config/dotfiles-windows/windows-terminal-profile.json.tmpl" | sha256sum }}
 set -euo pipefail
 
 if ! command -v powershell.exe >/dev/null; then
@@ -36,10 +38,17 @@ Get-ChildItem -Path "__SRC__" -Filter "*.ttf" | ForEach-Object {
 ps "${ps_fonts//__SRC__/"$fonts_src"}"
 
 echo "==> Windows: Alacritty"
+# winget must never wait for input: on first use it asks to accept the source agreements,
+# which looks like a hang when the output is hidden. Hence the accept/disable-interactivity
+# flags and stdin from /dev/null.
+winget() { winget.exe "$@" --accept-source-agreements --disable-interactivity </dev/null; }
 if command -v winget.exe >/dev/null; then
-  winget.exe list --id Alacritty.Alacritty --exact >/dev/null 2>&1 \
-    || winget.exe install --id Alacritty.Alacritty --exact --silent --accept-package-agreements --accept-source-agreements \
-    || echo "!! winget install Alacritty failed" >&2
+  if winget list --id Alacritty.Alacritty --exact >/dev/null 2>&1; then
+    echo "    already installed"
+  else
+    winget install --id Alacritty.Alacritty --exact --silent --accept-package-agreements \
+      || echo "!! winget install Alacritty failed: install it manually (winget install Alacritty.Alacritty)" >&2
+  fi
 else
   echo "!! winget not found: install Alacritty manually" >&2
 fi
@@ -49,5 +58,7 @@ cp "$generated/alacritty.toml" "$appdata/alacritty/alacritty.toml"
 echo "==> Windows Terminal: color schemes + '${WSL_DISTRO_NAME:-Ubuntu} (dotfiles)' profile"
 fragments="$localappdata/Microsoft/Windows Terminal/Fragments/dotfiles"
 mkdir -p "$fragments"
-cp "$generated/windows-terminal.json" "$fragments/dotfiles.json"
+rm -f "$fragments/dotfiles.json"   # old single file shared by all distros (schemes + one profile)
+cp "$generated/windows-terminal-schemes.json" "$fragments/schemes.json"
+cp "$generated/windows-terminal-profile.json" "$fragments/${WSL_DISTRO_NAME:-Ubuntu}.json"
 {{ end -}}

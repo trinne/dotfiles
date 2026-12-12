@@ -1,0 +1,15 @@
+{{- /* Windows Terminal JSON fragment: a profile for this WSL distro with the active theme.
+       Copied to %LOCALAPPDATA%\Microsoft\Windows Terminal\Fragments\dotfiles\<distro>.json, one file
+       per distro, so several WSL instances each keep their own profile. The GUID is derived from
+       the distro name: stable across runs, different per distro. */ -}}
+{{- $distro := env "WSL_DISTRO_NAME" | default "Ubuntu" -}}
+{{- $h := sha256sum (printf "dotfiles-wt-profile:%s" $distro) -}}
+{{- $guid := printf "{%s-%s-%s-%s-%s}" (substr 0 8 $h) (substr 8 12 $h) (substr 12 16 $h) (substr 16 20 $h) (substr 20 32 $h) -}}
+{{- $profile := dict
+      "guid" $guid
+      "name" (printf "%s (dotfiles)" $distro)
+      "commandline" (printf "wsl.exe --distribution %s --cd ~" $distro)
+      "colorScheme" (index .themes .theme).title
+      "font" (dict "face" "MesloLGS Nerd Font Mono" "size" 12)
+      "opacity" 95 -}}
+{{- dict "profiles" (list $profile) | toPrettyJson }}

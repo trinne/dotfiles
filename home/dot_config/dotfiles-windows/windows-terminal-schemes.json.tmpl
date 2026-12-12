@@ -1,0 +1,16 @@
+{{- /* Windows Terminal JSON fragment: all color schemes. The same for every WSL distro, so each
+       distro's setup may overwrite it; the per-distro profile is windows-terminal-profile.json.
+       Copied to %LOCALAPPDATA%\Microsoft\Windows Terminal\Fragments\dotfiles\schemes.json. */ -}}
+{{- $schemes := list -}}
+{{- range $id := keys .themes | sortAlpha -}}
+{{-   $t := index $.themes $id -}}
+{{-   $c := $t.colors -}}
+{{-   $s := dict "name" $t.title "background" $c.bg "foreground" $c.fg "cursorColor" $c.fg "selectionBackground" $c.bg_sel -}}
+{{-   range $name := list "black" "red" "green" "yellow" "blue" "magenta" "cyan" "white" -}}
+{{-     $key := ternary "purple" $name (eq $name "magenta") -}}
+{{-     $_ := set $s $key (index $c.normal $name) -}}
+{{-     $_ := set $s (printf "bright%s" (title $key)) (index $c.bright $name) -}}
+{{-   end -}}
+{{-   $schemes = append $schemes $s -}}
+{{- end -}}
+{{- dict "schemes" $schemes | toPrettyJson }}
