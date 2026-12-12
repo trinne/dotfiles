@@ -18,7 +18,13 @@ if [[ ! -e /dev/kvm ]]; then
   echo "   WSL: enable nested virtualization (Windows 11, default on). VMs: enable nested virtualization;" >&2
   echo "   Arm Linux needs bare metal. Check with: sbx diagnose" >&2
 elif [[ ! -w /dev/kvm ]]; then
-  echo "!! sbx: no access to /dev/kvm: sudo usermod -aG kvm $USER, then log out/in (WSL: wsl --shutdown)" >&2
+  group=$(stat -c %G /dev/kvm)
+  if [[ "$group" != root ]] && ! id -nG "$USER" | grep -qw "$group"; then
+    sudo usermod -aG "$group" "$USER"
+    echo "==> Added $USER to the $group group for /dev/kvm (log out/in; on WSL run 'wsl --shutdown' in Windows)"
+  else
+    echo "!! sbx: no access to /dev/kvm (group $group): check with 'ls -l /dev/kvm' and 'sbx diagnose'" >&2
+  fi
 fi
 echo "==> sbx installed: run 'sbx login' once"
 {{ end -}}
