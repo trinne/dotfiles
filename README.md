@@ -13,7 +13,7 @@ A new machine ready with one command. Development happens in a container that ha
 ```sh
 sh -c "$(curl -fsSL https://raw.githubusercontent.com/trinne/dotfiles/main/install.sh)"
 ```
-Installs the Xcode Command Line Tools (if they are missing, run the command again after the dialog), Homebrew, the Brewfile apps, the selected container engine, the base tools and the macOS defaults, and builds the devbox image. On the first run it asks:
+Installs the Xcode Command Line Tools (if they are missing, run the command again after the dialog), Homebrew, the Brewfile apps, the selected container engine, Docker Sandboxes (`sbx`), the base tools and the macOS defaults, and builds the devbox image. On the first run it asks:
 
 | Question | Default |
 |---|---|
@@ -29,10 +29,10 @@ The answers are stored in `~/.config/chezmoi/chezmoi.toml`. Change them later wi
 1. In PowerShell: `wsl --install -d Ubuntu`
 2. In Ubuntu, run the same command as above.
 
-Installs the base apt packages, the selected container engine directly inside WSL (Podman or Docker Engine, no Docker Desktop) and the base tools. On the Windows side it installs the terminal font, Alacritty (winget) with its config, and a Windows Terminal profile `<distro> (dotfiles)` with the color schemes (see [Fonts and terminal](#fonts-and-terminal)). Finally run `wsl --shutdown` so that the default shell and group memberships take effect. If the devbox image build was skipped because the engine was not usable yet (e.g. the Docker group membership), the image is built on the first `devbox` run.
+Installs the base apt packages, the selected container engine directly inside WSL (Podman or Docker Engine, no Docker Desktop), Docker Sandboxes (`sbx`, also inside WSL) and the base tools. On the Windows side it installs the terminal font, Alacritty (winget) with its config, and a Windows Terminal profile `<distro> (dotfiles)` with the color schemes (see [Fonts and terminal](#fonts-and-terminal)). Finally run `wsl --shutdown` so that the default shell and group memberships take effect. If the devbox image build was skipped because the engine was not usable yet (e.g. the Docker group membership), the image is built on the first `devbox` run.
 
 ### Linux (Ubuntu)
-The same command as above. It works like WSL without the Windows parts: apt packages, the container engine and the base tools.
+The same command as above. It works like WSL without the Windows parts: apt packages, the container engine, Docker Sandboxes (`sbx`) and the base tools.
 
 - **Desktop:** also installs the terminal font, Alacritty and the GUI apps from `packages/snap.txt` (VS Code, IntelliJ IDEA, Vivaldi, Spotify, 1Password) via snap.
 - **Server / headless:** command-line tools only.
@@ -45,6 +45,7 @@ chezmoi asks which one the machine is (the default comes from whether a graphica
 |---|---|---|
 | **Base**: zsh, starship, fzf, zoxide, git, chezmoi, mise, tmux, Neovim (+ tree-sitter CLI), rg, fd, bat, eza, jq, yq, gh, lazygit, delta | ✓ | ✓ (in the image) |
 | **Container engine**: Podman or Docker/OrbStack | ✓ | – |
+| **Docker Sandboxes** (`sbx`, microVMs for AI agents) | ✓ | – |
 | **Toolsets**: node, python, java, kotlin, clojure, k8s, aws, shell | only the selected ones | from the project's `mise.toml` |
 
 - The base tools are defined in `home/dot_config/mise/config.toml`.
@@ -118,6 +119,45 @@ The git identity is passed in from the host. The SSH agent is forwarded on Linux
 ### VS Code / JetBrains (Dev Containers)
 Copy `container/devcontainer/devcontainer.json` to the project's `.devcontainer/` directory. It uses the same local image (`localhost/devbox:latest`; run `devbox build` if it does not exist yet) and the same volumes, and `postCreateCommand` installs the tools from the project's `mise.toml`. With Podman, VS Code needs the setting `"dev.containers.dockerPath": "podman"`.
 
+## Starting a project
+
+The same process for any stack (a web frontend, Kotlin, or both in one repo). The AI agent (Claude Code) works in a **Docker Sandbox**; you work in **devbox**. Both see the same project folder.
+
+| | sbx | devbox | host |
+|---|---|---|---|
+| Who | the agent | you | you |
+| Isolation | own microVM, network policy, no access to the host | container, your files and git identity | – |
+| Tools | the project's `mise.toml` (install mise once per sandbox) | the project's `mise.toml` + nvim, tmux | git, gh, browser, IDE |
+
+Install dependencies (`node_modules`, native builds) only in Linux (devbox or sbx), not on the macOS host: the two would overwrite each other's platform-specific binaries.
+
+1. **Create the repo and choose the tools.**
+   ```sh
+   mkdir ~/projects/foo && cd ~/projects/foo && git init
+   toolset add node kotlin        # any combination: writes ./mise.toml
+   ```
+2. **Scaffold inside devbox** with the ecosystem's own tool, e.g. `devbox pnpm create vite` (or [Vite+](https://viteplus.dev) `vp create`) or `devbox gradle init`. Commit the result as the baseline.
+3. **Define the entry points as mise tasks** in `mise.toml`: the same names in every project, delegating to the ecosystem tools and failing with a non-zero exit code:
+   ```toml
+   [tasks.check]                  # format, lint, typecheck, test
+   depends = ["check:web", "check:api"]
+   [tasks."check:web"]
+   run = "pnpm exec vp check && pnpm exec vp test"
+   dir = "web"
+   [tasks."check:api"]
+   run = "./gradlew check"
+   dir = "api"
+   ```
+   `mise run check` is then the one command for you, the agent and CI ([`jdx/mise-action`](https://github.com/jdx/mise-action)). Also add `test`, `build` and `dev` as needed. If a project already uses [Task](https://taskfile.dev), its `Taskfile.yml` takes this role (`mise use task`).
+4. **Write the agent instructions for this project.** After scaffolding, let the agent draft `CLAUDE.md` (Claude Code: `/init`) and edit it: the stack, the `mise run …` commands, conventions, what it must ask before doing (e.g. new dependencies). Every project writes its own.
+5. **Start the agent in a sandbox** from the project folder: `sbx run claude`. In a new sandbox, have it install mise first (`curl https://mise.run | sh && mise install`). Approve network access when the sandbox asks. For a dev server, bind it to `0.0.0.0` and publish the port: `sbx port publish <sandbox> 5173:5173`.
+6. **Work one task per branch.** The agent implements, runs `mise run check`, commits and opens a pull request. You review the diff and try it in devbox (`DEVBOX_ARGS="-p 5173:5173" devbox`). When CI is green, you merge.
+
+### Kubernetes projects
+- `toolset add k8s`: kubectl, helm, k9s, stern, kind and kustomize.
+- The agent gets its own disposable cluster: run the sandbox from the Docker-enabled template (`claude-code-docker`) and create a `kind` cluster inside it. Never give a sandbox a kubeconfig for a real cluster; shared clusters are deployed by CI/GitOps.
+- For yourself, a `kind` cluster on the host's container engine, used from devbox with `DEVBOX_DOCKER=1 devbox`.
+
 ## Container engine: Podman or Docker
 
 The engine is chosen in `chezmoi init`, and `devbox` uses it automatically (`DEVBOX_ENGINE=docker devbox` switches for a single run).
@@ -130,7 +170,7 @@ The engine is chosen in `chezmoi init`, and `devbox` uses it automatically (`DEV
 | SSH agent on macOS | not forwarded: use HTTPS + `gh auth login` in the container | forwarded |
 | Docker API (Testcontainers, compose) | `DOCKER_HOST` points to Podman's socket, `docker` is an alias for `podman`, `docker-compose` (via mise) serves `podman compose` | native |
 
-**Docker Sandboxes** (`sbx`) is standalone and needs neither Docker Desktop nor Docker Engine, because it runs sandboxes in its own microVMs. It therefore works alongside Podman.
+**Docker Sandboxes** (`sbx`) is standalone and needs neither Docker Desktop nor Docker Engine, because it runs sandboxes in its own microVMs. It therefore works alongside Podman. It is installed with Homebrew on macOS and from Docker's apt repository on Linux and WSL (only the repository, not Docker Engine). Local sandboxes need a hypervisor: on Linux/WSL `/dev/kvm` (WSL: nested virtualization, on by default on Windows 11). Sign in once with `sbx login`; `sbx diagnose` checks the setup.
 
 ## Neovim
 
@@ -167,8 +207,8 @@ home/                         chezmoi source (.chezmoiroot)
   .chezmoidata/toolsets.toml  toolset definitions
   .chezmoidata/themes.toml    color theme palettes
   .chezmoiexternal.toml.tmpl  zsh plugins, tpm, nvim config (trinne/nvim), bat themes, Meslo Nerd Font
-  .chezmoiscripts/            packages, brew bundle, mise install, chsh, container engine, desktop
-                              (Linux apps, Windows side), macOS defaults, image build
+  .chezmoiscripts/            packages, brew bundle, mise install, chsh, container engine, sbx,
+                              desktop (Linux apps, Windows side), macOS defaults, image build
   .chezmoitemplates/          shell snippets shared by the scripts
   dot_local/bin/              devbox, devbox-init (container entrypoint), toolset, theme
   dot_zshenv.tmpl, dot_zprofile.tmpl, dot_zshrc.tmpl, dot_config/...

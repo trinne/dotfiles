@@ -1,0 +1,24 @@
+{{ if and (eq .chezmoi.os "linux") (not .isContainer) (not .isCI) -}}
+#!/usr/bin/env bash
+# Docker Sandboxes (sbx) on Linux / WSL hosts: microVMs for AI agents. Inside WSL, not on the
+# Windows side, because the projects live in the WSL filesystem. Works with either container
+# engine: only Docker's apt repository is added, not Docker Engine. macOS: Brewfile.
+set -euo pipefail
+
+if ! command -v sbx >/dev/null; then
+  echo "==> Installing Docker Sandboxes (sbx)"
+  # Official convenience script in repo-only mode: adds Docker's apt repository, installs nothing
+  curl -fsSL https://get.docker.com | sudo env REPO_ONLY=1 sh
+  sudo apt-get update -qq
+  sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq docker-sbx
+fi
+
+if [[ ! -e /dev/kvm ]]; then
+  echo "!! sbx: /dev/kvm not found, local sandboxes need KVM." >&2
+  echo "   WSL: enable nested virtualization (Windows 11, default on). VMs: enable nested virtualization;" >&2
+  echo "   Arm Linux needs bare metal. Check with: sbx diagnose" >&2
+elif [[ ! -w /dev/kvm ]]; then
+  echo "!! sbx: no access to /dev/kvm: sudo usermod -aG kvm $USER, then log out/in (WSL: wsl --shutdown)" >&2
+fi
+echo "==> sbx installed: run 'sbx login' once"
+{{ end -}}

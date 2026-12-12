@@ -7,6 +7,9 @@ set -euo pipefail
 echo "==> CI: skipping brew bundle"
 exit 0
 {{- end }}
+# Third-party taps must be trusted before their formulae install (docker/tap: sbx)
+brew tap docker/tap
+brew trust docker/tap 2>/dev/null || true   # older brew versions have no `trust`
 echo "==> brew bundle"
 brew bundle --file="$HOME/.config/homebrew/Brewfile"
 {{ end -}}

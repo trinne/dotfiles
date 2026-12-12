@@ -6,6 +6,10 @@ brew "eza"
 brew "coreutils"
 brew "gnupg"
 
+# Docker Sandboxes: microVMs for AI agents (sbx). Linux/WSL: run_once_after_46-sbx-linux
+tap "docker/tap"
+brew "docker/tap/sbx"
+
 cask "1password"
 cask "1password-cli"
 {{- if eq .containerEngine "podman" }}
