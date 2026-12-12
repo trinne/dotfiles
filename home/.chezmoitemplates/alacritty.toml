@@ -30,6 +30,13 @@ normal = { family = "MesloLGS Nerd Font Mono", style = "Regular" }
 [terminal.shell]
 program = "wsl.exe"
 args = ["--cd", "~"]
+
+# Ctrl+Space arrives in WSL as a plain space. Send C-b instead, the second tmux prefix on WSL
+# and in containers (tmux.conf).
+[[keyboard.bindings]]
+key = "Space"
+mods = "Control"
+chars = "\u0002"
 {{- end }}
 
 [colors.primary]

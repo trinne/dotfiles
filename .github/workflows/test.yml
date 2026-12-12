@@ -30,6 +30,7 @@ jobs:
         run: |
           zsh -lic 'nvim --version | head -1 && rg --version | head -1 && starship --version'
           test -d /usr/local/share/mise/installs/neovim
+          grep -q '^set -g prefix2 C-b' ~/.config/tmux/tmux.conf   # fallback prefix behind Windows terminals
           ! zsh -lc 'mise which node' 2>/dev/null
       - name: Neovim config starts cleanly (plugins and parsers install, no errors)
         run: |
@@ -61,6 +62,7 @@ jobs:
           ! zsh -lc 'mise which node' 2>/dev/null
           ! zsh -lc 'mise which java' 2>/dev/null
           test ! -e "$HOME/.config/mise/conf.d/toolsets.toml"
+          test "$(grep -c prefix2 "$HOME/.config/tmux/tmux.conf")" = 0   # Ctrl+b fallback only on WSL and in containers
           test ! -e "$HOME/.lein"
 
   # Host with an opted-in toolset

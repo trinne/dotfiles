@@ -83,6 +83,8 @@ The terminal is **Alacritty** with **MesloLGS Nerd Font Mono** on every desktop:
 
 On WSL, Alacritty opens straight into the default WSL distribution (`wsl --set-default <name>`), so it works the same with several WSL instances. Windows Terminal gets a `<distro> (dotfiles)` profile for each instance that has been set up, with the same font and theme; set it as the default profile in Windows Terminal's settings if you use it.
 
+The tmux prefix is `Ctrl+Space`. On WSL and in devbox `Ctrl+b` works too, because Windows terminals can deliver `Ctrl+Space` as a plain space. The Windows Alacritty config therefore sends `Ctrl+b` when you press `Ctrl+Space`; in other Windows terminals use `Ctrl+b` if `Ctrl+Space` does not work.
+
 ## Developing in a container
 
 ### devbox (command line)
